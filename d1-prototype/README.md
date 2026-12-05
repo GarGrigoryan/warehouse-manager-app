@@ -1,0 +1,7 @@
+# D1 warehouse package — preparation only
+
+This directory is an isolated, opt-in prototype. The existing `server.js`, PostgreSQL application, package dependencies and deployment entry point are unchanged. Do not activate or deploy this package as the live warehouse until the Worker and fresh D1 database, credentials, backup, one-writer cutover and rollback have all been prepared and rehearsed.
+
+The package requires Node 20 or later. It depends on the separately maintained `g-electronics-web` Worker with migrations 0001–0003, `BUSINESS_TIME_ZONE`, and a separate `WAREHOUSE_API_TOKEN`. It uses authenticated `GET /api/items`, `/api/bundles`, `/api/sales/*` and `/api/reports/*`, and idempotent `POST /api/stock-operations` and `/api/bundle-operations`. It must point only to an explicitly isolated synthetic Worker during testing. The existing hosted snapshot is stale and is not an operational target.
+
+Run `node d1-prototype/tests/test-warehouse-client.mjs` and `node d1-prototype/tests/test-server.mjs`; the latter binds a local loopback socket and uses an in-process synthetic Worker, with no D1 or external network. See `warehouse-refactor/README.md` and `warehouse-client/README.md` for local setup and recovery limits. The full Worker/D1 integration suite and migrations are in the website repository and must pass separately on disposable local resources. A successful package test does not demonstrate hosted readiness or physical Pi recovery.

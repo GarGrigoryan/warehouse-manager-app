@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">🏭 Պահեստի և Առևտրի Կայք</h1>
+
+        <div id="connection-status" role="status" class="bg-yellow-100 p-4 rounded mb-4">Ստուգվում է կապը…</div>
+        <div id="pending-panel" class="bg-red-100 p-4 rounded mb-4 hidden" role="alert"><p id="pending-description"></p><button id="retry-pending" type="button" class="bg-red-700 text-white p-2 rounded mt-2">Կրկին ստուգել նույն գործողությունը</button></div>
+        <div class="bg-white p-6 rounded-lg shadow mb-8 grid grid-cols-1 sm:grid-cols-3 gap-4 border-l-8 border-indigo-600">
+            <div class="bg-blue-50 p-4 rounded border border-blue-100">
+                <p class="text-blue-600 text-xs font-bold uppercase tracking-wider">Այսօրվա Շրջանառություն</p>
+                <h3 class="text-2xl font-black text-blue-900 mt-1"><span id="totalRevenueDisplay">0</span> Դրամ</h3>
+                <p class="text-[10px] text-blue-500 mt-0.5">Ընդհանուր շրջանառություն</p>
+            </div>
+            <div class="bg-red-50 p-4 rounded border border-red-100">
+                <p class="text-red-600 text-xs font-bold uppercase tracking-wider">Այսօրվա Ապրանքի ինքնարժեք</p>
+                <h3 class="text-2xl font-black text-red-900 mt-1"><span id="totalCostDisplay">0</span> Դրամ</h3>
+                <p class="text-[10px] text-red-500 mt-0.5">Ընդհանուր ինքնարժեք</p>
+            </div>
+            <div class="bg-green-50 p-4 rounded border border-green-100">
+                <p class="text-green-600 text-xs font-bold uppercase tracking-wider">Այսօրվա Մաքուր Եկամուտ</p>
+                <h3 class="text-2xl font-black text-green-900 mt-1"><span id="pureProfitDisplay">0</span> Դրամ</h3>
+                <p class="text-[10px] text-green-500 mt-0.5">Ընդհանուր եկամուտ</p>
+            </div>
+			<div class="bg-purple-50 p-4 rounded border border-purple-100">
+				<p class="text-purple-600 text-xs font-bold uppercase tracking-wider">Վաճառքի Գների Գումար</p>
+				<h3 class="text-2xl font-black text-purple-900 mt-1"><span id="totalSalePriceSumDisplay">0</span> Դրամ</h3>
+				<p class="text-[10px] text-purple-500 mt-0.5">Բոլոր ապրանքների վաճառքի գինը</p>
+			</div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-lg shadow relative">
+                <h2 class="text-xl font-bold mb-4 text-gray-700">➕ Համալրել առկա ապրանքը</h2>
+                <form id="addItemForm" class="space-y-3" autocomplete="off">
+                    <div class="relative">
+                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Ապրանքի Անուն</label>
+                        <input type="text" id="itemName" placeholder="🔍 Գրեք ապրանքի անունը որոնման համար․․․" required class="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                        <div id="addStockAutocompleteResults" class="absolute z-50 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border rounded-md shadow-lg hidden"></div>
+                        <p id="autofillFeedback" class="text-xs text-blue-600 mt-1 h-4 font-medium"></p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Քանակ</label>
+                        <input type="number" id="itemQuantity" placeholder="Քանակ" required class="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                    </div>
+                    <p class="text-xs text-gray-600">Նոր ապրանքներն ու գները խմբագրվում են ադմին բաժնում։</p>
+                    <button type="submit" class="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition font-bold text-sm">Ավելացնել Ցանկին</button>
+                </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow relative">
+                <h2 class="text-xl font-bold mb-4 text-gray-700">📉 Գրանցել վաճառք</h2>
+                <form id="logSaleForm" class="space-y-3" autocomplete="off">
+                    <div class="relative">
+                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Ապրանք</label>
+                        <input type="text" id="saleSearchInput" placeholder="🔍 Գրեք ապրանքի անունը որոնման համար․․․" required class="w-full p-2 border rounded text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                        <input type="hidden" id="selectedItemId" />
+                        <div id="autocompleteResults" class="absolute z-50 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border rounded-md shadow-lg hidden"></div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Վաճառված Ապրանքների Քանակ</label>
+                        <input type="number" id="saleQuantity" placeholder="Քանակ" required class="w-full p-2 border rounded text-sm mb-4" />
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 text-white p-2 rounded hover:bg-green-700 transition font-bold text-sm">Գրանցել Վաճառք</button>
+					<button type="button" id="btnRegisterQtyOnlySale" class="w-full bg-red-600 text-white p-2 rounded hover:bg-red-700 transition font-bold text-sm">Դուրս Գրում (Միայն Քանակ)</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-lg shadow mb-8">
+            <h2 class="text-xl font-bold mb-4">Փաթեթի բաղադրիչներ</h2>
+            <p class="text-sm mb-3">Փաթեթի վաճառքի կամ դուրսգրման դեպքում նվազում են բաղադրիչների քանակները։ Քանակը 0 գրելով՝ կապը հեռացվում է։</p>
+            <form id="bundleForm" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <label>Փաթեթ <select id="bundleParent" required class="w-full p-2 border rounded"></select></label>
+                <label>Բաղադրիչ <select id="bundleComponent" required class="w-full p-2 border rounded"></select></label>
+                <label>Քանակ <input id="bundleQuantity" type="number" min="0" max="1000000" value="1" required class="w-full p-2 border rounded"></label>
+                <button class="bg-purple-700 text-white p-2 rounded" type="submit">Պահպանել կապը</button>
+            </form>
+            <ul id="bundleList" class="mt-4 text-sm"></ul>
+        </div>
+        <div class="bg-white rounded-lg shadow overflow-hidden mb-8">
+            <div class="p-6 border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <h2 class="text-xl font-bold text-gray-700">📦 Ներկայիս Գրանցված Ապրանքներ</h2>
+                <input type="text" id="tableSearchInput" placeholder="🔍 Որոնել ներկայիս պահեստում..." class="p-2 border rounded text-sm w-full sm:w-64" />
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 border-b text-xs uppercase text-gray-500 tracking-wider">
+                            <th class="p-4 font-semibold">ID</th>
+                            <th class="p-4 font-semibold">Անուն</th>
+                            <th class="p-4 font-semibold">Առկա Քանակ</th>
+                            <th class="p-4 font-semibold text-red-600">ինքնարժեք</th>
+                            <th class="p-4 font-semibold text-green-600">Վաճառքի գին</th>
+
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryTableBody"></tbody>
+                </table>
+            </div>
+            <div class="p-4 bg-gray-50 border-t flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="text-xs text-gray-500 font-medium">
+                    Ցուցադրված է <span id="paginationInfo">0-0-ը ընդհանուրից 0</span> ապրանքից
+                </div>
+                <div id="paginationControls" class="flex items-center space-x-1"></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow overflow-hidden p-6 mt-8">
+            <div class="border-b pb-4 mb-4 flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-700">📆 Archived Bookkeeping Statements</h2>
+                    <p class="text-xs text-gray-400 mt-1" id="ledgerInstructions">Navigate your historical logs year-by-year and inspect deep metrics summaries.</p>
+                </div>
+                <button id="ledgerBackBtn" onclick="navigateLedgerBack()" class="hidden bg-gray-200 text-gray-700 px-3 py-1.5 text-xs font-bold rounded hover:bg-gray-300 transition">&larr; Back</button>
+            </div>
+
+            <div id="ledgerYearView" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+            <div id="ledgerMonthView" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+            <div id="ledgerDayView" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+
+            <div id="ledgerDetailView" class="hidden space-y-4">
+                <div class="flex border-b text-sm font-medium">
+                    <button id="scopeBtnYear" onclick="changeReportScope('year')" class="py-2 px-4 border-b-2 border-transparent text-gray-500 hover:text-gray-700">Year Summary</button>
+                    <button id="scopeBtnMonth" onclick="changeReportScope('month')" class="py-2 px-4 border-b-2 border-transparent text-gray-500 hover:text-gray-700">Month Summary</button>
+                    <button id="scopeBtnDay" onclick="changeReportScope('day')" class="py-2 px-4 border-b-2 border-transparent text-gray-500 hover:text-gray-700">Day Summary</button>
+                </div>
+
+                <div class="bg-indigo-50 p-4 rounded-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <div>
+                        <h4 class="text-lg font-bold text-indigo-900">Statement Sheet: <span id="activeDetailPeriodLabel"></span></h4>
+                        <p class="text-xs text-indigo-700">Pure Net Profit Generated in scope: <span class="font-bold text-sm text-green-600" id="scopeProfitDisplay">0 AMD</span></p>
+                    </div>
+                    <input type="text" id="reportSearchInput" placeholder="🔍 Search items within this scope..." class="p-2 border rounded text-sm w-full sm:w-80 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b text-xs font-semibold uppercase bg-gray-50 text-gray-500 tracking-wider">
+                                <th class="p-3">Item Name Target</th>
+                                <th class="p-3 text-blue-600">Total Stocked (INS)</th>
+                                <th class="p-3 text-red-500">Total Deducted (OUTS)</th>
+                                <th class="p-3 text-green-600 text-right">Net Profit Contribution</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+	<script>
+    const API_URL = '/api';
+    const addItemForm = document.getElementById('addItemForm');
+    let allItems = [];
+    let filteredItems = [];
+    let rawHistoryData = [];
+    let activeSelectedYear = null;
+    let activeSelectedMonth = null;
+    let activeSelectedDay = null;
+    let activeScopeMode = 'day';
+    let activeMonthReportRows = [];
+
+    let currentPage = 1;
+    const itemsPerPage = 50;
+
+    const formatMoney = value => Number(value || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    // Helper for safe HTML escaping inside dynamically generated markup
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    async function initApp() {
+        await fetchItems();
+        updateDailyProfitDisplay();
+        fetchProfitHistory();
+    }
+
+    document.getElementById('tableSearchInput')?.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        filteredItems = allItems.filter(item => (item.name || '').toLowerCase().includes(query));
+        currentPage = 1;
+        renderTable();
+    });
+
+    const addItemNameInput = document.getElementById('itemName');
+    const addStockAutocompleteResults = document.getElementById('addStockAutocompleteResults');
+    const autofillFeedback = document.getElementById('autofillFeedback');
+    let restockId = null;
+    let stockBusy = false;
+    let pendingBlocked = true;
+    const status = document.getElementById('connection-status');
+    const pendingPanel = document.getElementById('pending-panel');
+    const stockButtons = () => [...document.querySelectorAll('#addItemForm button, #logSaleForm button, #bundleForm button, #bundleList button')];
+    function setBlocked() { stockButtons().forEach(button => button.disabled = stockBusy || pendingBlocked); }
+    async function refreshPending() {
+        try {
+            const res = await fetch(`${API_URL}/pending`);
+            if (!res.ok) throw Error();
+            const {pending, locked} = await res.json();
+            pendingBlocked = !!pending || locked;
+            pendingPanel.classList.toggle('hidden', !pending && !locked);
+            if (pending) document.getElementById('pending-description').textContent = pending.kind === 'bundle' ? `Չհաստատված փաթեթի կապ՝ #${pending.bundle_id} / #${pending.component_id}, քանակ ${pending.quantity_needed}։ Արդյունքը կարող է արդեն գրանցված լինել։` : `Չհաստատված գործողություն՝ ${pending.kind}, ապրանք #${pending.item_id}, քանակ ${pending.quantity}։ Արդյունքը կարող է արդեն գրանցված լինել։`;
+            if (locked) document.getElementById('pending-description').textContent += ' Գործողությունն արգելափակված է։ Եթե ծրագիրը վերագործարկվել է, անհրաժեշտ է օպերատորի ստուգում։';
+            if (!pending && locked) document.getElementById('pending-description').textContent = 'Գործողությունն արգելափակված է։ Եթե ծրագիրը վերագործարկվել է, անհրաժեշտ է օպերատորի ստուգում։';
+            document.getElementById('retry-pending').disabled = locked || !pending;
+            status.textContent = pendingBlocked ? 'Պահանջվում է նախորդ գործողության ստուգում։' : 'Կարող եք գրանցել գործողություն։';
+        } catch { pendingBlocked = true; status.textContent = 'Կապի սխալ։ Գործողություններն անհասանելի են։'; }
+        setBlocked();
+    }
+    async function loadBundles() {
+        const res = await fetch(`${API_URL}/bundles`);
+        if (!res.ok) throw Error();
+        const mappings = await res.json();
+        const list = document.getElementById('bundleList'); list.replaceChildren();
+        for (const mapping of mappings) {
+            const row = document.createElement('li');
+            const parent = allItems.find(item => item.id === mapping.bundle_id);
+            const component = allItems.find(item => item.id === mapping.component_id);
+            row.textContent = `${parent?.name || '#' + mapping.bundle_id} → ${component?.name || '#' + mapping.component_id}: ${mapping.quantity_needed} `;
+            if (parent) {
+                const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Հեռացնել';
+                remove.className = 'text-red-700 underline'; remove.disabled = stockBusy || pendingBlocked;
+                remove.onclick = () => saveBundle(mapping.bundle_id, mapping.component_id, 0);
+                row.appendChild(remove);
+            }
+            list.appendChild(row);
+        }
+    }
+    async function saveBundle(bundle_id, component_id, quantity_needed) {
+        if (stockBusy || pendingBlocked) return;
+        if (!bundle_id || !component_id || bundle_id === component_id || !Number.isSafeInteger(quantity_needed) || quantity_needed < 0 || quantity_needed > 1000000) return alert('Ստուգեք ընտրված ապրանքներն ու քանակը։');
+        stockBusy = true; setBlocked();
+        try {
+            const response = await fetch(`${API_URL}/bundles`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bundle_id,component_id,quantity_needed})});
+            const result = await response.json();
+            if (!response.ok) alert(result.error || 'Գործողությունը չի հաստատվել։');
+            else await loadBundles();
+        } catch { alert('Կապի սխալ։ Ստուգեք նախորդ գործողությունը՝ կրկնելուց առաջ։'); }
+        finally { stockBusy = false; await refreshPending(); await loadBundles().catch(() => {}); }
+    }
+    document.getElementById('bundleForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        await saveBundle(Number(document.getElementById('bundleParent').value), Number(document.getElementById('bundleComponent').value), Number(document.getElementById('bundleQuantity').value));
+    });
+    async function sendStock(payload) {
+        if (stockBusy || pendingBlocked) return false;
+        stockBusy = true; setBlocked();
+        try {
+            const res = await fetch(`${API_URL}/stock`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+            const result = await res.json();
+            if (!res.ok) { alert(result.error || 'Գործողությունը չի հաստատվել։'); return false; }
+            return true;
+        } catch { alert('Կապի սխալ։ Ստուգեք նախորդ գործողությունը՝ կրկնելուց առաջ։'); return false; }
+        finally { stockBusy = false; await refreshPending(); }
+    }
+    document.getElementById('retry-pending').addEventListener('click', async e => {
+        if (stockBusy) return;
+        stockBusy = true; e.currentTarget.disabled = true; setBlocked();
+        try {
+            const res = await fetch(`${API_URL}/pending/retry`, {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+            const result = await res.json();
+            if (!res.ok) alert(result.error || 'Գործողությունը չի հաստատվել։');
+            else { addItemForm.reset(); document.getElementById('logSaleForm').reset(); restockId = null; autofillFeedback.textContent = ''; alert('Գործողությունը հաստատվեց։'); await initApp(); }
+        } catch { alert('Կապի սխալ։ Գործողության արդյունքն անհայտ է։'); }
+        finally { stockBusy = false; e.currentTarget.disabled = false; await refreshPending(); }
+    });
+    addItemNameInput?.addEventListener('input', () => {
+        restockId = null;
+        const query = addItemNameInput.value.trim().toLowerCase();
+        addStockAutocompleteResults.replaceChildren();
+        const matches = query ? allItems.filter(item => item.name.toLowerCase().includes(query)) : [];
+        for (const item of matches) {
+            const option = document.createElement('button'); option.type = 'button';
+            option.className = 'block w-full text-left p-3 hover:bg-blue-50'; option.textContent = item.name;
+            option.onclick = () => { restockId = item.id; addItemNameInput.value = item.name; addStockAutocompleteResults.classList.add('hidden'); autofillFeedback.textContent = 'Ընտրված է առկա ապրանքը։'; };
+            addStockAutocompleteResults.appendChild(option);
+        }
+        addStockAutocompleteResults.classList.toggle('hidden', !matches.length);
+        autofillFeedback.textContent = '';
+    });
+    addItemForm?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const quantity = Number(document.getElementById('itemQuantity').value);
+        if (!restockId || !Number.isSafeInteger(quantity) || quantity < 1) return alert('Ընտրեք ապրանք և մուտքագրեք դրական ամբողջ քանակ։');
+        if (await sendStock({item_id:restockId,kind:'restock',quantity})) { addItemForm.reset(); restockId=null; autofillFeedback.textContent = ''; await initApp(); }
+    });
+
+    // --- Sale search autocomplete ---
+    const saleSearchInput = document.getElementById('saleSearchInput');
+    const selectedItemIdInput = document.getElementById('selectedItemId');
+    const autocompleteResults = document.getElementById('autocompleteResults');
+
+    saleSearchInput?.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        if (selectedItemIdInput) selectedItemIdInput.value = '';
+
+        if (!query) {
+            autocompleteResults?.classList.add('hidden');
+            return;
+        }
+
+        const matches = allItems.filter(item => (item.name || '').toLowerCase().includes(query));
+        if (autocompleteResults) autocompleteResults.innerHTML = '';
+
+        if (matches.length === 0) {
+            autocompleteResults?.classList.add('hidden');
+            return;
+        }
+
+        matches.forEach(item => {
+            const optionDiv = document.createElement('div');
+            optionDiv.className = "p-3 text-sm hover:bg-green-50 cursor-pointer flex justify-between items-center transition border-b border-gray-50";
+            optionDiv.innerHTML = `
+                <span class="font-medium text-gray-800">${escapeHtml(item.name)}</span>
+                <span class="text-xs text-gray-500 bg-gray-50 px-2 py-0.5 rounded">${item.quantity || 0} available</span>
+            `;
+            optionDiv.addEventListener('click', () => {
+                if (saleSearchInput) saleSearchInput.value = item.name;
+                if (selectedItemIdInput) selectedItemIdInput.value = item.id;
+                autocompleteResults?.classList.add('hidden');
+            });
+            autocompleteResults?.appendChild(optionDiv);
+        });
+        autocompleteResults?.classList.remove('hidden');
+    });
+
+    async function submitSale(isQuantityOnly = false) {
+        const item_id = Number(selectedItemIdInput?.value);
+        const quantity = Number(document.getElementById('saleQuantity')?.value);
+        if (!Number.isSafeInteger(item_id) || item_id < 1 || !Number.isSafeInteger(quantity) || quantity < 1) return alert('Ընտրեք ապրանք և մուտքագրեք դրական ամբողջ քանակ։');
+        if (await sendStock({item_id,kind:isQuantityOnly?'deduct':'sale',quantity})) { document.getElementById('logSaleForm').reset(); await initApp(); }
+    }
+    document.getElementById('logSaleForm')?.addEventListener('submit', e => { e.preventDefault(); submitSale(false); });
+    document.getElementById('btnRegisterQtyOnlySale')?.addEventListener('click', () => submitSale(true));
+
+    async function fetchProfitHistory() {
+        try {
+            const res = await fetch(`${API_URL}/sales/history`);
+            if (!res.ok) throw Error();
+            rawHistoryData = await res.json() || [];
+            renderYearView();
+        } catch (err) {
+            rawHistoryData = []; hideAllLedgerViews();
+            const target = document.getElementById('ledgerYearView'); target.classList.remove('hidden'); target.textContent = 'Հաշվետվությունը հասանելի չէ։';
+        }
+    }
+
+    function hideAllLedgerViews() {
+        document.getElementById('ledgerYearView')?.classList.add('hidden');
+        document.getElementById('ledgerMonthView')?.classList.add('hidden');
+        document.getElementById('ledgerDayView')?.classList.add('hidden');
+        document.getElementById('ledgerDetailView')?.classList.add('hidden');
+    }
+
+    function renderYearView() {
+        hideAllLedgerViews();
+        document.getElementById('ledgerBackBtn')?.classList.add('hidden');
+        const instructions = document.getElementById('ledgerInstructions');
+        if (instructions) instructions.textContent = "Select a year to see details.";
+
+        const container = document.getElementById('ledgerYearView');
+        if (!container) return;
+
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+
+        const uniqueYears = [...new Set(rawHistoryData.map(row => (row.date || "").split('-')[0]))].filter(Boolean);
+
+        if (uniqueYears.length === 0) {
+            container.innerHTML = `<p class="p-4 text-center text-gray-400 col-span-full">No history reports generated yet.</p>`;
+            return;
+        }
+
+        uniqueYears.forEach(year => {
+            const div = document.createElement('div');
+            div.className = "bg-gray-50 border p-6 rounded-lg text-center cursor-pointer hover:border-indigo-500 hover:bg-indigo-50 transition transform hover:-translate-y-0.5";
+            div.onclick = () => { activeSelectedYear = year; renderMonthView(year); };
+            div.innerHTML = `
+                <div class="text-2xl mb-1">📁</div>
+                <div class="font-bold text-gray-700 text-lg">${escapeHtml(year)}</div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function renderMonthView(year) {
+        hideAllLedgerViews();
+        document.getElementById('ledgerBackBtn')?.classList.remove('hidden');
+        const instructions = document.getElementById('ledgerInstructions');
+        if (instructions) instructions.textContent = `Showing months for year ${year}.`;
+
+        const container = document.getElementById('ledgerMonthView');
+        if (!container) return;
+
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+
+        const matches = rawHistoryData.filter(row => (row.date || "").startsWith(year));
+        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+        matches.forEach(row => {
+            const monthNum = parseInt((row.date || "").split('-')[1]) || 1;
+            const monthLabel = monthNames[monthNum - 1] || `Month (${monthNum})`;
+
+            const div = document.createElement('div');
+            div.className = "bg-white border p-4 rounded-lg text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition";
+            div.onclick = () => { activeSelectedMonth = row.date; renderDayView(row.date); };
+            div.innerHTML = `
+                <div class="text-sm font-semibold text-gray-500 uppercase">${escapeHtml(monthLabel)}</div>
+                <div class="text-green-600 font-bold mt-1">${formatMoney(row.daily_profit)} AMD</div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    async function renderDayView(monthStr) {
+        hideAllLedgerViews();
+        document.getElementById('ledgerBackBtn')?.classList.remove('hidden');
+        const instructions = document.getElementById('ledgerInstructions');
+        if (instructions) instructions.textContent = `Showing days with changes in ${monthStr}.`;
+
+        const container = document.getElementById('ledgerDayView');
+        if (!container) return;
+
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+
+        try {
+            const res = await fetch(`${API_URL}/reports/months/${monthStr}/days`);
+            if (!res.ok) throw Error();
+            const activeDays = await res.json();
+
+            if (!activeDays || activeDays.length === 0) {
+                container.innerHTML = `<p class="p-4 text-center text-gray-400 col-span-full">No active changes recorded on this month.</p>`;
+                return;
+            }
+
+            activeDays.forEach(dayRow => {
+                const absoluteDay = (dayRow.active_date || "").split('-')[2] || "00";
+                const div = document.createElement('div');
+                div.className = "bg-blue-50 border border-blue-100 p-4 rounded-lg text-center cursor-pointer hover:border-blue-500 hover:bg-blue-100 transition font-bold text-blue-800";
+                div.onclick = () => { activeScopeMode = 'day'; showScopedDetails(dayRow.active_date); };
+                div.innerHTML = `📅 Day ${escapeHtml(absoluteDay)}`;
+                container.appendChild(div);
+            });
+        } catch (err) {
+            container.textContent = 'Հաշվետվությունը հասանելի չէ։';
+        }
+    }
+
+    async function showScopedDetails(targetString) {
+        hideAllLedgerViews();
+        document.getElementById('ledgerDetailView')?.classList.remove('hidden');
+
+        const reportSearch = document.getElementById('reportSearchInput');
+        if (reportSearch) reportSearch.value = '';
+
+        ['year', 'month', 'day'].forEach(s => {
+            const btn = document.getElementById(`scopeBtn${s.charAt(0).toUpperCase() + s.slice(1)}`);
+            if (btn) {
+                btn.className = s === activeScopeMode
+                    ? "py-2 px-4 border-b-2 border-indigo-600 text-indigo-600 font-bold"
+                    : "py-2 px-4 border-b-2 border-transparent text-gray-500 hover:text-gray-700";
+            }
+        });
+
+        let fetchUrl = '';
+        let labelText = '';
+
+        if (activeScopeMode === 'year') {
+            fetchUrl = `${API_URL}/reports/year/${activeSelectedYear}`;
+            labelText = `Full Year ${activeSelectedYear}`;
+        } else if (activeScopeMode === 'month') {
+            fetchUrl = `${API_URL}/reports/month/${activeSelectedMonth}`;
+            labelText = `Month Sheet ${activeSelectedMonth}`;
+        } else {
+            const dayTarget = targetString || activeSelectedDay;
+            fetchUrl = `${API_URL}/reports/day/${dayTarget}`;
+            labelText = `Single Day ${dayTarget}`;
+            if (targetString) activeSelectedDay = targetString;
+        }
+
+        const detailLabel = document.getElementById('activeDetailPeriodLabel');
+        if (detailLabel) detailLabel.textContent = labelText;
+
+        try {
+            const res = await fetch(fetchUrl);
+            if (!res.ok) throw Error();
+            activeMonthReportRows = await res.json() || [];
+
+            const collectiveProfit = activeMonthReportRows.reduce((sum, r) => sum + parseFloat(r.calculated_profit || 0), 0);
+            const profitDisplay = document.getElementById('scopeProfitDisplay');
+            if (profitDisplay) profitDisplay.textContent = `${formatMoney(collectiveProfit)} AMD`;
+
+            renderReportTable(activeMonthReportRows);
+        } catch (err) {
+            activeMonthReportRows = [];
+            document.getElementById('scopeProfitDisplay').textContent = '—';
+            document.getElementById('reportTableBody').innerHTML = '<tr><td colspan="4">Հաշվետվությունը հասանելի չէ։</td></tr>';
+        }
+    }
+
+    function changeReportScope(newScope) {
+        activeScopeMode = newScope;
+        showScopedDetails();
+    }
+
+    function renderReportTable(data) {
+        const tbody = document.getElementById('reportTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (!data || data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-gray-400">No matching item records changed in this scope profile.</td></tr>`;
+            return;
+        }
+
+        data.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.className = "border-b hover:bg-gray-50 text-sm";
+            tr.innerHTML = `
+                <td class="p-3 font-medium text-gray-800">${escapeHtml(row.name || 'Unknown')}</td>
+                <td class="p-3 text-blue-600 font-semibold">+ ${row.total_ins || 0} units</td>
+                <td class="p-3 text-red-500 font-semibold">- ${row.total_outs || 0} units</td>
+                <td class="p-3 text-green-600 font-bold text-right">${formatMoney(row.calculated_profit)} AMD</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('reportSearchInput')?.addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        const filtered = activeMonthReportRows.filter(item => (item.name || "").toLowerCase().includes(query));
+        renderReportTable(filtered);
+    });
+
+    function navigateLedgerBack() {
+        const detailView = document.getElementById('ledgerDetailView');
+        const dayView = document.getElementById('ledgerDayView');
+        const monthView = document.getElementById('ledgerMonthView');
+
+        const detailVisible = detailView && !detailView.classList.contains('hidden');
+        const dayVisible = dayView && !dayView.classList.contains('hidden');
+        const monthVisible = monthView && !monthView.classList.contains('hidden');
+
+        activeScopeMode = 'day'; // Reset active scope mode on backwards navigation
+
+        if (detailVisible) {
+            renderDayView(activeSelectedMonth);
+        } else if (dayVisible) {
+            renderMonthView(activeSelectedYear);
+        } else if (monthVisible) {
+            renderYearView();
+        }
+    }
+
+    async function fetchItems() {
+        try {
+            const res = await fetch(`${API_URL}/items`);
+            if (!res.ok) throw Error();
+            allItems = await res.json() || [];
+            for (const id of ['bundleParent','bundleComponent']) {
+                const select = document.getElementById(id), selected = select.value;
+                select.replaceChildren(new Option('Ընտրեք ապրանքը', ''));
+                for (const item of allItems) select.add(new Option(item.name, item.id));
+                select.value = selected;
+            }
+            await loadBundles();
+            filteredItems = [...allItems];
+            renderTable();
+        } catch (err) {
+            allItems = []; filteredItems = []; renderTable(); pendingBlocked = true; setBlocked();
+            status.textContent = 'Կապի սխալ։ Ապրանքները չեն բեռնվել։';
+        }
+    }
+
+    async function updateDailyProfitDisplay() {
+        try {
+            const res = await fetch(`${API_URL}/sales/daily-total`);
+            if (!res.ok) throw Error();
+            const data = await res.json();
+            const revEl = document.getElementById('totalRevenueDisplay');
+            const costEl = document.getElementById('totalCostDisplay');
+            const profitEl = document.getElementById('pureProfitDisplay');
+            const salePriceSumEl = document.getElementById('totalSalePriceSumDisplay');
+
+            if (revEl) revEl.textContent = formatMoney(data.revenue);
+            if (costEl) costEl.textContent = formatMoney(data.cost);
+            if (profitEl) profitEl.textContent = formatMoney(data.pure_profit);
+            if (salePriceSumEl) salePriceSumEl.textContent = formatMoney(data.total_sale_price_sum);
+        } catch (err) {
+            for (const id of ['totalRevenueDisplay','totalCostDisplay','pureProfitDisplay','totalSalePriceSumDisplay']) document.getElementById(id).textContent = '—';
+        }
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('inventoryTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        const totalItems = filteredItems.length;
+
+        if (totalItems === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-400">No matching entries matching queries.</td></tr>`;
+            const pageInfo = document.getElementById('paginationInfo');
+            const pageControls = document.getElementById('paginationControls');
+            if (pageInfo) pageInfo.textContent = "0-0-ը ընդհանուրից 0";
+            if (pageControls) pageControls.innerHTML = '';
+            return;
+        }
+
+        const totalPages = Math.ceil(totalItems / itemsPerPage);
+        if (currentPage > totalPages) currentPage = totalPages || 1;
+
+        const startIndex = (currentPage - 1) * itemsPerPage;
+        const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+        const itemsToRender = filteredItems.slice(startIndex, endIndex);
+
+        itemsToRender.forEach(item => {
+            const row = document.createElement('tr');
+            row.className = "border-b hover:bg-gray-50 text-sm";
+            row.innerHTML = `
+                <td class="p-4 text-gray-500">#${item.id}</td>
+                <td class="p-4 font-medium text-gray-800">${escapeHtml(item.name || '')}</td>
+                <td class="p-4"><span class="px-2 py-1 rounded text-xs bg-gray-100 text-gray-800 font-medium">${item.quantity || 0} units</span></td>
+                <td class="p-4 text-red-600 font-semibold">${formatMoney(item.cost_price)} AMD</td>
+                <td class="p-4 text-green-600 font-semibold">${formatMoney(item.sale_price)} AMD</td>
+            `;
+
+            tbody.appendChild(row);
+        });
+
+        const pageInfo = document.getElementById('paginationInfo');
+        if (pageInfo) pageInfo.textContent = `${startIndex + 1}-${endIndex}-ը ընդհանուրից ${totalItems}`;
+        renderPaginationControls(totalPages);
+    }
+
+    function renderPaginationControls(totalPages) {
+        const controlsContainer = document.getElementById('paginationControls');
+        if (!controlsContainer) return;
+        controlsContainer.innerHTML = '';
+        if (totalPages <= 1) return;
+
+        const prevBtn = document.createElement('button');
+        prevBtn.className = `px-2.5 py-1 text-xs border rounded-md font-semibold transition ${currentPage === 1 ? 'text-gray-300 bg-gray-50 cursor-not-allowed' : 'text-gray-700 bg-white hover:bg-gray-50'}`;
+        prevBtn.textContent = 'Նախորդ';
+        prevBtn.disabled = currentPage === 1;
+        prevBtn.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTable();
+            }
+        });
+        controlsContainer.appendChild(prevBtn);
+
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        if (endPage - startPage < 4) {
+            startPage = Math.max(1, endPage - 4);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            const pageBtn = document.createElement('button');
+            pageBtn.className = `px-2.5 py-1 text-xs border rounded-md font-semibold transition ${i === currentPage ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 hover:bg-gray-50'}`;
+            pageBtn.textContent = i;
+            pageBtn.addEventListener('click', () => {
+                currentPage = i;
+                renderTable();
+            });
+            controlsContainer.appendChild(pageBtn);
+        }
+
+        const nextBtn = document.createElement('button');
+        nextBtn.className = `px-2.5 py-1 text-xs border rounded-md font-semibold transition ${currentPage === totalPages ? 'text-gray-300 bg-gray-50 cursor-not-allowed' : 'text-gray-700 bg-white hover:bg-gray-50'}`;
+        nextBtn.textContent = 'Հաջորդ';
+        nextBtn.disabled = currentPage === totalPages;
+        nextBtn.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTable();
+            }
+        });
+        controlsContainer.appendChild(nextBtn);
+    }
+
+    window.onload = async () => { await refreshPending(); await initApp(); };
+</script>
+</body>
+</html>
